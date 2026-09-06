@@ -51,6 +51,18 @@ int requireInt(Map<String, dynamic> json, String key, {required String owner}) {
   _drift(owner, key, value);
 }
 
+/// A number that may be absent, and that Postgres may have sent as a string.
+///
+/// `numeric(…)` columns arrive quoted — "224100.00" — because rounding them into
+/// a JavaScript double on the way out would quietly change money and quantities.
+/// Null for anything unreadable: these are balances and thresholds a row shows,
+/// and a missing one is a blank cell, not a screen that refuses to open.
+double? optionalNumber(Object? raw) {
+  if (raw == null) return null;
+  if (raw is num) return raw.toDouble();
+  return double.tryParse('$raw');
+}
+
 Map<String, dynamic> requireObject(
   Map<String, dynamic> json,
   String key, {

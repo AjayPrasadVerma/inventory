@@ -52,11 +52,13 @@ class DashboardScreen extends ConsumerWidget {
               child: _Header(user: user, lowCount: lowCount),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 AppTheme.gap * 2,
                 AppTheme.gap * 1.5,
                 AppTheme.gap * 2,
-                AppTheme.gap * 3,
+                // The tab bar floats over this list, so the last row has to be
+                // scrollable out from under it.
+                AppTheme.gap * 3 + AppTheme.tabBarInset(context),
               ),
               sliver: SliverList.list(
                 children: [

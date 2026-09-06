@@ -25,6 +25,15 @@ class AppTheme {
   /// One rhythm for every gap. Sizes are multiples of it.
   static const gap = 8.0;
 
+  /// How much room the floating tab bar takes at the bottom of a screen.
+  ///
+  /// It floats over the page rather than reserving a strip beneath it, so every
+  /// scrolling screen owes its own list this much bottom padding — otherwise the
+  /// last row sits under the bar and cannot be scrolled clear of it. Measured
+  /// here so the four screens cannot each guess a different number.
+  static double tabBarInset(BuildContext context) =>
+      68 + MediaQuery.viewPaddingOf(context).bottom;
+
   // ── The website's surfaces (globals.css) ───────────────────────────────
   static const _lightBg = Color(0xFFF2F4FA); // --surface-2
   static const _lightSurface = Color(0xFFFFFFFF); // --surface
