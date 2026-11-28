@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../api/api_exception.dart';
 import '../../format.dart' as fmt;
 import '../../models/activity.dart';
 import '../../theme.dart';
+import '../auth/auth_controller.dart';
+import 'activity_controller.dart';
 import 'activity_style.dart';
+import 'dashboard_controller.dart';
 
 /// One entry from the day's feed, opened in full.
 ///
@@ -61,6 +66,10 @@ class EventDetailScreen extends StatelessWidget {
           fontWeight: FontWeight.w700,
           color: scheme.onSurface,
         ),
+        actions: [
+          if (event.isKarigarEntry && event.partyId != null)
+            _DeleteEntryButton(event: event),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -103,6 +112,90 @@ class EventDetailScreen extends StatelessWidget {
       g.lines.add(line);
     }
     return [for (final name in order) byName[name]!];
+  }
+}
+
+/// Undo a karigar IN or OUT that should not have been recorded.
+///
+/// This is the way to take a wrong entry back. Clearing its line from the
+/// product's edit sheet only books an adjustment against it, so the entry
+/// stays in the karigar's khata and in the day's feed. Deleting removes the
+/// entry with the stock it moved and any advance paid on it — the server does
+/// all three in one transaction.
+///
+/// Owner only, as on the website; staff do not see the button.
+class _DeleteEntryButton extends ConsumerStatefulWidget {
+  const _DeleteEntryButton({required this.event});
+
+  final ActivityEvent event;
+
+  @override
+  ConsumerState<_DeleteEntryButton> createState() => _DeleteEntryButtonState();
+}
+
+class _DeleteEntryButtonState extends ConsumerState<_DeleteEntryButton> {
+  bool _busy = false;
+
+  Future<void> _delete() async {
+    final e = widget.event;
+    final what = e.kind == ActivityKind.receipt ? 'IN' : 'OUT';
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Delete this $what entry?'),
+        content: Text(
+          'The entry from ${e.party ?? 'this karigar'} is removed, together '
+          'with the stock it ${e.kind == ActivityKind.receipt ? 'added' : 'took out'}'
+          ' and any advance paid on it. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.warnColor,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(apiClientProvider)
+          .delete('/karigars/${e.partyId}/entries/${e.id}');
+      // The feed and the stock figures both counted this entry.
+      ref
+        ..invalidate(activityProvider)
+        ..invalidate(dashboardProvider);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } on ApiException catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(err.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isOwner = ref.watch(authControllerProvider).value?.isOwner ?? false;
+    if (!isOwner) return const SizedBox.shrink();
+    return IconButton(
+      onPressed: _busy ? null : _delete,
+      icon: const Icon(Icons.delete_outline_rounded),
+      tooltip: 'Delete entry',
+    );
   }
 }
 

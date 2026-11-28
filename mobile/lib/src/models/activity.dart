@@ -79,11 +79,22 @@ class ActivityEvent {
     required this.ref,
     required this.amount,
     required this.lines,
+    this.partyId,
   });
 
   final ActivityKind kind;
   final int id;
   final String? party;
+
+  /// The karigar or vendor's id. Optional on the wire: a server older than
+  /// this field still sends a feed the dashboard can read — it just cannot
+  /// offer Delete on an entry it cannot address.
+  final int? partyId;
+
+  /// A karigar IN or OUT, which is the one kind the phone can delete — the
+  /// entry route lives under its karigar.
+  bool get isKarigarEntry =>
+      kind == ActivityKind.receipt || kind == ActivityKind.issue;
   final String ref;
   final double? amount;
   final List<ActivityLine> lines;
@@ -119,6 +130,7 @@ class ActivityEvent {
       ),
       id: requireInt(json, 'id', owner: owner),
       party: json['party'] as String?,
+      partyId: json['party_id'] is int ? json['party_id'] as int : null,
       ref: requireString(json, 'ref', owner: owner),
       amount: amount == null
           ? null

@@ -334,11 +334,12 @@ class _Recent extends StatelessWidget {
             ],
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: BorderRadius.circular(AppTheme.gap * 1.75),
-          ),
+        // Material, not a decorated Container: ListTile paints its tap ripple on
+        // the nearest Material, and a Container in between hid it (Flutter says
+        // so in debug as "ink splashes may be invisible").
+        Material(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(AppTheme.gap * 1.75),
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [

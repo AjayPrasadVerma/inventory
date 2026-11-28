@@ -82,6 +82,32 @@ describe('a karigar line', () => {
     expect(line.unit).toBe('Small');
     expect(line.variant).toBe('Plain');
   });
+
+  it('names its karigar by id, so the entry can be opened and deleted', async () => {
+    // An entry lives at /karigars/:karigarId/entries/:id. The name alone is not
+    // an address: two karigars can share one.
+    const { id } = await karigarEntriesRepo.create({
+      karigar_id: f.karigarId,
+      direction: 'in',
+      entry_date: DAY,
+      lines: [{ name: 'Test Ring Box', size: 'Small', qty: 2 }],
+    });
+
+    const event = (await eventOf('receipt'))!;
+    expect(event.id).toBe(id);
+    expect(event.party_id).toBe(f.karigarId);
+  });
+});
+
+describe('a purchase', () => {
+  it('names its vendor by id', async () => {
+    await purchasesRepo.create({
+      vendor_id: f.vendorId,
+      purchase_date: DAY,
+      items: [{ item_id: f.itemId, variant_id: f.itemVariantId, unit: 'meter', qty: 1, rate: 10 }],
+    });
+    expect((await eventOf('purchase'))!.party_id).toBe(f.vendorId);
+  });
 });
 
 describe('a purchase line', () => {

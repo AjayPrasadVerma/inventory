@@ -412,7 +412,7 @@ class _EntityFormState extends ConsumerState<EntityForm> {
                 ),
               ),
               IconButton(
-                onPressed: () => setState(() => _lines.removeAt(i).dispose()),
+                onPressed: () => _removeLine(i),
                 icon: const Icon(Icons.close_rounded, size: 18),
                 tooltip: 'Remove line',
                 color: scheme.onSurfaceVariant,
@@ -431,6 +431,53 @@ class _EntityFormState extends ConsumerState<EntityForm> {
     ];
   }
 
+  /// Strike a line off the sheet — asking first when it holds stock.
+  ///
+  /// On save the server does not delete that bucket: it books an adjustment
+  /// bringing it to zero, and whatever put the stock there (a karigar IN, a
+  /// purchase) stays exactly where it was. Owners reached for ✕ to undo a wrong
+  /// IN and got an "Adjusted −25" beside an entry that was still there. The
+  /// way to take an entry back is to delete the entry, so say so here.
+  Future<void> _removeLine(int i) async {
+    final line = _lines[i];
+    final held = line.original?.qty ?? 0;
+    if (_isEdit && held != 0) {
+      final label = [
+        line.original?.size,
+        line.original?.design,
+      ].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+      final unit = _kind == EntityKind.product ? ' pcs' : '';
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Set ${label.isEmpty ? 'this line' : label} to 0?'),
+          content: Text(
+            'Saving books an adjustment of ${fmt.qty(-held)}$unit so this '
+            'stock reads 0. The entries that brought it in stay as they are.\n\n'
+            'To take back a wrong IN or OUT, open it from the dashboard and '
+            'delete the entry instead.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Keep line'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.warnColor,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Set to 0'),
+            ),
+          ],
+        ),
+      );
+      if (sure != true || !mounted) return;
+    }
+    setState(() => _lines.removeAt(i).dispose());
+  }
+
   Widget _cell(
     TextEditingController c,
     String label, {
@@ -447,7 +494,7 @@ class _EntityFormState extends ConsumerState<EntityForm> {
 
 /// One sheet line's three boxes.
 class _LineControllers {
-  _LineControllers(this.size, this.design, this.qty);
+  _LineControllers(this.size, this.design, this.qty, [this.original]);
 
   factory _LineControllers.blank() => _LineControllers(
     TextEditingController(),
@@ -461,7 +508,12 @@ class _LineControllers {
     TextEditingController(
       text: l.qty == null ? '' : fmt.qty(l.qty!).replaceAll(',', ''),
     ),
+    l,
   );
+
+  /// The bucket as the server holds it, for a line that came from the record.
+  /// Null for a line added on this screen.
+  final SheetLine? original;
 
   final TextEditingController size;
   final TextEditingController design;
