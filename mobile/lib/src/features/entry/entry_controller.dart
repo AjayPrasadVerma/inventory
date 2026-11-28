@@ -93,7 +93,14 @@ class EntryDraft {
   final String remark;
   final bool saving;
 
-  bool get canAddLine => item.trim().isNotEmpty;
+  /// An item that has been recorded in sizes before has to be given one. A line
+  /// sent with no size is not "unspecified": the server files a material under
+  /// "pcs" and a product under no variant, so 1 Foam Sheet with the size left
+  /// off came back as "-1 pcs · 43 sheet" — a second bucket nobody meant. A
+  /// brand-new item has no sizes to choose from and may still go blank.
+  bool get needsSize => itemSizes.isNotEmpty && size == null;
+
+  bool get canAddLine => item.trim().isNotEmpty && !needsSize;
   bool get canSave => karigarId != null && lines.isNotEmpty && !saving;
 
   /// Totals per size, so the running count says "875 meter" rather than a number
