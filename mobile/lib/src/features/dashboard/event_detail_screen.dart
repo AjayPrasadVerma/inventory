@@ -6,6 +6,7 @@ import '../../format.dart' as fmt;
 import '../../models/activity.dart';
 import '../../theme.dart';
 import '../auth/auth_controller.dart';
+import '../directory/paged_list.dart';
 import 'activity_controller.dart';
 import 'activity_style.dart';
 import 'dashboard_controller.dart';
@@ -175,6 +176,7 @@ class _DeleteEntryButtonState extends ConsumerState<_DeleteEntryButton> {
       ref
         ..invalidate(activityProvider)
         ..invalidate(dashboardProvider);
+      refreshShopLists(ref);
       if (!mounted) return;
       Navigator.of(context).pop();
     } on ApiException catch (err) {

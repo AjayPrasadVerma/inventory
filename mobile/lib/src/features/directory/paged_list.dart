@@ -199,3 +199,18 @@ final catalogueProvider =
     NotifierProvider<CatalogueController, PagedList<CatalogueRow>>(
       CatalogueController.new,
     );
+
+/// Make the three tabs fetch again after anything is recorded or deleted.
+///
+/// The lists live for as long as the app does, so a tab opened once kept the
+/// rows it first loaded: issue 17 sheets of foam from the dashboard and the
+/// Products tab still said 60. An IN or OUT moves stock (Products), and money
+/// moves a vendor's due or a karigar's total paid (Vendors, Karigars), so all
+/// three are dropped rather than guessing which one a save touched. A tab never
+/// opened is not fetched by this — it loads when it is first shown.
+void refreshShopLists(WidgetRef ref) {
+  ref
+    ..invalidate(vendorsProvider)
+    ..invalidate(karigarsProvider)
+    ..invalidate(catalogueProvider);
+}
