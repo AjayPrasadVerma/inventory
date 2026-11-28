@@ -56,6 +56,14 @@ class ApiClient {
   Future<Map<String, dynamic>> patch(String path, {Object? body}) =>
       _request('PATCH', path, body: body);
 
+  /// The API edits records with PUT and a whole body, not PATCH — every field
+  /// the create form sends, sent again. A PATCH here would drop the ones the
+  /// screen did not touch.
+  Future<Map<String, dynamic>> put(String path, {Object? body}) =>
+      _request('PUT', path, body: body);
+
+  Future<Map<String, dynamic>> delete(String path) => _request('DELETE', path);
+
   Uri _uri(String path, [Map<String, Object?>? query]) {
     final uri = Uri.parse('$_baseUrl$path');
     if (query == null || query.isEmpty) return uri;

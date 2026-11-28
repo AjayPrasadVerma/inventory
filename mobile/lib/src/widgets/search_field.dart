@@ -254,11 +254,14 @@ class _SearchFieldState<T> extends State<SearchField<T>> {
             ),
           ),
           const SizedBox(height: AppTheme.gap),
-          Container(
-            decoration: BoxDecoration(
-              color: scheme.surface,
+          // Material rather than a decorated Container: the result rows are
+          // ListTiles, which paint their tap ripple on the nearest Material, and
+          // a coloured box in between hid it (a debug assertion on every search).
+          Material(
+            color: scheme.surface,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppTheme.gap * 1.5),
-              border: Border.all(color: scheme.outlineVariant),
+              side: BorderSide(color: scheme.outlineVariant),
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(

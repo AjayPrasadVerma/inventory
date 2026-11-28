@@ -3,13 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'features/auth/auth_controller.dart';
 import 'features/auth/login_screen.dart';
-import 'features/dashboard/dashboard_screen.dart';
+import 'features/shell/app_shell.dart';
 import 'theme.dart';
 
 /// One decision, in one place: who is signed in decides what is on screen.
 ///
-/// No router yet. Adding one before there is more than one destination would be
-/// guessing at the shape of navigation this app has not grown yet.
+/// Still no router. Signed in, the shell owns which of the four tabs is showing,
+/// and everything deeper is a page pushed onto it — which is the whole of this
+/// app's navigation. A route table would be a second description of that, kept
+/// in step by hand.
 class AcronixApp extends ConsumerWidget {
   const AcronixApp({super.key});
 
@@ -32,7 +34,7 @@ class AcronixApp extends ConsumerWidget {
           onRetry: () => ref.invalidate(authControllerProvider),
         ),
         data: (user) =>
-            user == null ? const LoginScreen() : DashboardScreen(user: user),
+            user == null ? const LoginScreen() : AppShell(user: user),
       ),
     );
   }

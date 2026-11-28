@@ -152,9 +152,6 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
     final tone = direction == EntryDirection.materialIn
         ? scheme.inColor
         : scheme.outColor;
-    // While the keyboard is up the save bar is only taking room from the rows
-    // being typed into; the button is one tap away again the moment it closes.
-    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -240,8 +237,10 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                         final v = await _askFor('Size');
                         if (v != null) _draft.pickSize(v);
                       },
-                      onPicked: (v) =>
-                          _draft.pickSize(v == draft.size ? null : v),
+                      // A tap picks, it never un-picks. Tapping the chip that
+                      // was already chosen used to clear it, and the line then
+                      // saved with no size at all.
+                      onPicked: _draft.pickSize,
                     ),
                   ),
 
@@ -290,7 +289,9 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
                                 ),
                               ],
                               decoration: InputDecoration(
-                                labelText: 'Quantity',
+                                labelText: draft.needsSize
+                                    ? 'Choose a size first'
+                                    : 'Quantity',
                                 hintText: '0',
                                 suffixText: draft.size,
                               ),
@@ -349,17 +350,16 @@ class _EntryScreenState extends ConsumerState<EntryScreen> {
               ],
             ),
           ),
-          if (!keyboardUp)
-            _SaveBar(
-              enabled: draft.canSave,
-              saving: draft.saving,
-              label: direction == EntryDirection.materialOut
-                  ? 'Save out'
-                  : 'Save in',
-              total: draft.total,
-              tone: tone,
-              onSave: _save,
-            ),
+          _SaveBar(
+            enabled: draft.canSave,
+            saving: draft.saving,
+            label: direction == EntryDirection.materialOut
+                ? 'Save out'
+                : 'Save in',
+            total: draft.total,
+            tone: tone,
+            onSave: _save,
+          ),
         ],
       ),
     );

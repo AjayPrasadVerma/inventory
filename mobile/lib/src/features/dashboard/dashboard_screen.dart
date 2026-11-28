@@ -5,6 +5,7 @@ import '../../api/api_exception.dart';
 import '../../models/auth.dart';
 import '../../theme.dart';
 import '../auth/auth_controller.dart';
+import '../directory/paged_list.dart';
 import '../entry/entry_controller.dart';
 import '../entry/entry_screen.dart';
 import '../pay/pay_screen.dart';
@@ -52,11 +53,13 @@ class DashboardScreen extends ConsumerWidget {
               child: _Header(user: user, lowCount: lowCount),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
+              padding: EdgeInsets.fromLTRB(
                 AppTheme.gap * 2,
                 AppTheme.gap * 1.5,
                 AppTheme.gap * 2,
-                AppTheme.gap * 3,
+                // The tab bar floats over this list, so the last row has to be
+                // scrollable out from under it.
+                AppTheme.gap * 3 + AppTheme.tabBarInset(context),
               ),
               sliver: SliverList.list(
                 children: [
@@ -133,6 +136,10 @@ class DashboardScreen extends ConsumerWidget {
       ),
     );
     if (saved != true || !context.mounted) return;
+
+    // The tabs behind this screen show the same stock and money, so they go
+    // stale the moment this save lands.
+    refreshShopLists(ref);
 
     // Both halves of the screen change when an entry is saved — the feed gains a
     // row and the stock behind "needs attention" has moved — so both refresh. A
