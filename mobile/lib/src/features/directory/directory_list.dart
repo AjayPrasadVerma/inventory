@@ -18,6 +18,8 @@ class DirectoryList<T> extends ConsumerStatefulWidget {
     required this.noun,
     required this.provider,
     required this.itemBuilder,
+    required this.onOpen,
+    required this.onAdd,
   });
 
   final String title;
@@ -27,6 +29,14 @@ class DirectoryList<T> extends ConsumerStatefulWidget {
 
   final NotifierProvider<PagedListController<T>, PagedList<T>> provider;
   final Widget Function(BuildContext context, T row) itemBuilder;
+
+  /// Tapping a row. A row on a phone is too narrow to carry a menu, so it opens
+  /// the page the menu would have led to.
+  final Future<bool> Function(BuildContext context, T row) onOpen;
+
+  /// The button that adds one. Returns true when something was added, so the
+  /// list can go and fetch it.
+  final Future<bool> Function(BuildContext context) onAdd;
 
   @override
   ConsumerState<DirectoryList<T>> createState() => _DirectoryListState<T>();
@@ -100,6 +110,24 @@ class _DirectoryListState<T> extends ConsumerState<DirectoryList<T>> {
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
+                  const Spacer(),
+                  // Beside the title rather than floating at the bottom: the
+                  // bottom of this screen already belongs to the tab bar, and a
+                  // second round button down there competes with it.
+                  IconButton.filledTonal(
+                    onPressed: () async {
+                      final added = await widget.onAdd(context);
+                      if (added) controller.refresh();
+                    },
+                    icon: const Icon(Icons.add_rounded),
+                    iconSize: 22,
+                    tooltip: 'Add ${widget.noun}',
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
+                    padding: EdgeInsets.zero,
+                  ),
                 ],
               ),
             ),
@@ -199,11 +227,18 @@ class _DirectoryListState<T> extends ConsumerState<DirectoryList<T>> {
               ),
             );
           }
+          final row = list.rows[i];
           return Material(
             color: scheme.surface,
             borderRadius: BorderRadius.circular(AppTheme.gap * 1.75),
             clipBehavior: Clip.antiAlias,
-            child: widget.itemBuilder(context, list.rows[i]),
+            child: InkWell(
+              onTap: () async {
+                final changed = await widget.onOpen(context, row);
+                if (changed) controller.refresh();
+              },
+              child: widget.itemBuilder(context, row),
+            ),
           );
         },
       ),

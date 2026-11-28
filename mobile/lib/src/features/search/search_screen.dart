@@ -5,6 +5,8 @@ import '../../format.dart' as fmt;
 import '../../models/directory.dart';
 import '../../theme.dart';
 import '../directory/directory_list.dart';
+import '../directory/directory_screens.dart';
+import '../directory/entity_form.dart';
 import 'search_controller.dart';
 
 /// One box, every list.
@@ -98,11 +100,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     if (r.isIdle) {
-      return const _Note(
-        icon: Icons.search_rounded,
-        text:
-            'Type a name to look through vendors, karigars and products at '
-            'once.',
+      final recent = ref.watch(searchHistoryProvider).value ?? const <String>[];
+      if (recent.isEmpty) {
+        return const _Note(
+          icon: Icons.search_rounded,
+          text:
+              'Type a name to look through vendors, karigars and products at '
+              'once.',
+        );
+      }
+      return _Recent(
+        terms: recent,
+        onPick: (term) {
+          _controller.text = term;
+          ref.read(searchProvider.notifier).search(term);
+        },
+        onForget: (term) =>
+            ref.read(searchHistoryProvider.notifier).forget(term),
+        onClear: () => ref.read(searchHistoryProvider.notifier).clear(),
       );
     }
     if (r.loading) return const Center(child: CircularProgressIndicator());
@@ -129,12 +144,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             title: 'Vendors',
             children: [
               for (final v in r.vendors)
-                DirectoryTile(
-                  name: v.name,
-                  subtitle: v.subtitle,
-                  trailing: v.balance == 0 ? null : fmt.rupees(v.balance),
-                  trailingLabel: v.balance == 0 ? null : 'due',
-                  tone: scheme.warnColor,
+                _Hit(
+                  onOpen: () =>
+                      openDetail(context, EntityKind.vendor, v.id, v.name),
+                  child: DirectoryTile(
+                    name: v.name,
+                    subtitle: v.subtitle,
+                    trailing: v.balance == 0 ? null : fmt.rupees(v.balance),
+                    trailingLabel: v.balance == 0 ? null : 'due',
+                    tone: scheme.warnColor,
+                  ),
                 ),
             ],
           ),
@@ -143,12 +162,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             title: 'Karigars',
             children: [
               for (final k in r.karigars)
-                DirectoryTile(
-                  name: k.name,
-                  subtitle: k.subtitle,
-                  trailing: k.totalPaid == 0 ? null : fmt.rupees(k.totalPaid),
-                  trailingLabel: k.totalPaid == 0 ? null : 'paid',
-                  tone: scheme.payColor,
+                _Hit(
+                  onOpen: () =>
+                      openDetail(context, EntityKind.karigar, k.id, k.name),
+                  child: DirectoryTile(
+                    name: k.name,
+                    subtitle: k.subtitle,
+                    trailing: k.totalPaid == 0 ? null : fmt.rupees(k.totalPaid),
+                    trailingLabel: k.totalPaid == 0 ? null : 'paid',
+                    tone: scheme.payColor,
+                  ),
                 ),
             ],
           ),
@@ -157,16 +180,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             title: 'Products',
             children: [
               for (final c in r.catalogue)
-                DirectoryTile(
-                  name: c.name,
-                  subtitle: [
-                    c.kind.label,
-                    if (c.category != null && c.category!.isNotEmpty)
-                      c.category!,
-                  ].join(' · '),
-                  trailing: _stock(c),
-                  trailingLabel: c.isLow ? 'low' : 'on hand',
-                  tone: c.isLow ? scheme.lowColor : scheme.inColor,
+                _Hit(
+                  onOpen: () => openDetail(
+                    context,
+                    ProductsScreen.kindOf(c),
+                    c.id,
+                    c.name,
+                  ),
+                  child: DirectoryTile(
+                    name: c.name,
+                    subtitle: [
+                      c.kind.label,
+                      if (c.category != null && c.category!.isNotEmpty)
+                        c.category!,
+                    ].join(' · '),
+                    trailing: _stock(c),
+                    trailingLabel: c.isLow ? 'low' : 'on hand',
+                    tone: c.isLow ? scheme.lowColor : scheme.inColor,
+                  ),
                 ),
             ],
           ),
@@ -180,6 +211,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         .map((s) => '${fmt.qty(s.qty)}${s.unit.isEmpty ? '' : ' ${s.unit}'}')
         .join(' · ');
   }
+}
+
+/// A result that opens its record, the same as a row in its own tab does.
+class _Hit extends StatelessWidget {
+  const _Hit({required this.onOpen, required this.child});
+
+  final Future<bool> Function() onOpen;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => InkWell(onTap: onOpen, child: child);
 }
 
 /// One kind of result, under its name.
@@ -233,6 +275,94 @@ class _Group extends StatelessWidget {
           ),
           const SizedBox(height: AppTheme.gap),
         ],
+      ],
+    );
+  }
+}
+
+/// What was looked for before, as a shortcut back to it.
+///
+/// Only searches that found something are kept, so every row here is one that
+/// worked. Struck off individually as well as all at once — a name typed by
+/// mistake that happened to match should not sit at the top of the list for the
+/// rest of the week.
+class _Recent extends StatelessWidget {
+  const _Recent({
+    required this.terms,
+    required this.onPick,
+    required this.onForget,
+    required this.onClear,
+  });
+
+  final List<String> terms;
+  final ValueChanged<String> onPick;
+  final ValueChanged<String> onForget;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        AppTheme.gap * 2,
+        0,
+        AppTheme.gap * 2,
+        AppTheme.gap * 2 + AppTheme.tabBarInset(context),
+      ),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.gap * 0.5,
+            AppTheme.gap * 1.5,
+            0,
+            AppTheme.gap,
+          ),
+          child: Row(
+            children: [
+              Text(
+                'RECENT',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              TextButton(onPressed: onClear, child: const Text('Clear')),
+            ],
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(AppTheme.gap * 1.75),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < terms.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: scheme.outlineVariant),
+                ListTile(
+                  dense: true,
+                  leading: Icon(
+                    Icons.history_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  title: Text(terms[i]),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    tooltip: 'Forget',
+                    color: scheme.onSurfaceVariant,
+                    onPressed: () => onForget(terms[i]),
+                  ),
+                  onTap: () => onPick(terms[i]),
+                ),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }

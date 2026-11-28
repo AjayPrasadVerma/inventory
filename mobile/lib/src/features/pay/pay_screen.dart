@@ -60,7 +60,6 @@ class _PayScreenState extends ConsumerState<PayScreen> {
     final scheme = theme.colorScheme;
     final draft = ref.watch(payDraftProvider);
     final tone = scheme.payColor;
-    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Record a payment')),
@@ -175,36 +174,38 @@ class _PayScreenState extends ConsumerState<PayScreen> {
               ],
             ),
           ),
-          if (!keyboardUp)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.all(AppTheme.gap * 2),
-                child: FilledButton(
-                  onPressed: draft.canSave ? _save : null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: tone,
-                    foregroundColor:
-                        ThemeData.estimateBrightnessForColor(tone) ==
-                            Brightness.dark
-                        ? Colors.white
-                        : const Color(0xFF1A1D23),
-                    disabledBackgroundColor: scheme.outlineVariant,
-                  ),
-                  child: draft.saving
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(
-                          draft.amount > 0
-                              ? 'Pay ${fmt.rupees(draft.amount)}'
-                              : 'Record payment',
-                        ),
+          // Inside the body, so the keyboard lifts it rather than covering it —
+          // the amount is typed and then paid, and a button that vanishes while
+          // you type is a button nobody finds.
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(AppTheme.gap * 2),
+              child: FilledButton(
+                onPressed: draft.canSave ? _save : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: tone,
+                  foregroundColor:
+                      ThemeData.estimateBrightnessForColor(tone) ==
+                          Brightness.dark
+                      ? Colors.white
+                      : const Color(0xFF1A1D23),
+                  disabledBackgroundColor: scheme.outlineVariant,
                 ),
+                child: draft.saving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        draft.amount > 0
+                            ? 'Pay ${fmt.rupees(draft.amount)}'
+                            : 'Record payment',
+                      ),
               ),
             ),
+          ),
         ],
       ),
     );

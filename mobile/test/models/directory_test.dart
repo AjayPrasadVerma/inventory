@@ -124,5 +124,30 @@ void main() {
       expect(r.onHand, isEmpty);
       expect(r.isLow, isTrue);
     });
+
+    // The edit sheet starts from these, and sends size and design back apart.
+    // Sending the composed label instead put "Small · Red" whole into the size
+    // column of the product's variant.
+    test('keeps each bucket\'s size and design apart for the edit sheet', () {
+      final r = CatalogueRow.fromJson({
+        ...board(),
+        'variant_rows': [
+          {'size': 'Small', 'design': 'Red', 'qty': 12},
+          {'size': null, 'design': 'Plain', 'qty': -2},
+        ],
+      });
+      expect(r.lines, hasLength(2));
+      expect(r.lines[0].toJson(), {
+        'size': 'Small',
+        'design': 'Red',
+        'qty': 12,
+      });
+      expect(r.lines[1].size, isNull);
+      expect(r.lines[1].qty, -2);
+    });
+
+    test('a row with no variant_rows has an empty sheet', () {
+      expect(CatalogueRow.fromJson(board()).lines, isEmpty);
+    });
   });
 }

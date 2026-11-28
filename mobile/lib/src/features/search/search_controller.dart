@@ -1,9 +1,67 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/directory.dart';
 import '../auth/auth_controller.dart';
+
+/// The last few things looked for, kept on the phone.
+///
+/// On the device rather than the server: it is a convenience, not a record, and
+/// the shop's link is slow enough that a round trip to show what you typed
+/// yesterday would be worse than not showing it. Nothing here is sensitive — a
+/// vendor's name is on every bill in the shop.
+class SearchHistory extends AsyncNotifier<List<String>> {
+  static const _key = 'search.recent';
+
+  /// Enough to cover a working day's repeats, few enough to stay a shortcut
+  /// rather than a list to read.
+  static const _keep = 8;
+
+  @override
+  Future<List<String>> build() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_key) ?? const [];
+  }
+
+  Future<void> remember(String term) async {
+    final v = term.trim();
+    if (v.isEmpty) return;
+    final current = state.value ?? const <String>[];
+    // Most recent first, and the same search twice moves rather than repeats.
+    final next = [
+      v,
+      ...current.where((e) => e.toLowerCase() != v.toLowerCase()),
+    ].take(_keep).toList();
+    if (_same(next, current)) return;
+
+    state = AsyncValue.data(next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_key, next);
+  }
+
+  Future<void> forget(String term) async {
+    final next = (state.value ?? const <String>[])
+        .where((e) => e != term)
+        .toList();
+    state = AsyncValue.data(next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_key, next);
+  }
+
+  Future<void> clear() async {
+    state = const AsyncValue.data([]);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_key);
+  }
+
+  static bool _same(List<String> a, List<String> b) =>
+      a.length == b.length && !a.indexed.any((e) => b[e.$1] != e.$2);
+}
+
+final searchHistoryProvider =
+    AsyncNotifierProvider<SearchHistory, List<String>>(SearchHistory.new);
 
 /// What one search across the whole shop found.
 ///
@@ -102,12 +160,20 @@ class GlobalSearch extends Notifier<SearchResults> {
       ]);
       if (generation != _generation) return;
 
-      state = SearchResults(
+      final results = SearchResults(
         query: query,
         vendors: found[0].cast<Vendor>(),
         karigars: found[1].cast<KarigarRow>(),
         catalogue: found[2].cast<CatalogueRow>(),
       );
+      state = results;
+
+      // Only a search that found something. A term that matched nothing is a
+      // typo or a name the shop does not have, and offering it back as a
+      // shortcut would be offering the mistake again.
+      if (!results.isEmpty) {
+        unawaited(ref.read(searchHistoryProvider.notifier).remember(term));
+      }
     } catch (err) {
       if (generation != _generation) return;
       state = SearchResults(query: query, error: '$err');

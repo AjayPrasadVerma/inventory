@@ -107,6 +107,29 @@ class StockOnHand {
   );
 }
 
+/// One bucket of a catalogue record, as the website's sheet shows it.
+///
+/// Size and design are the two axes for both kinds: on a material the size is
+/// the unit (meter, sheet) and the design is the colour; on a product they are
+/// the size and design the variant was made with. Kept apart rather than as the
+/// composed "Small · Red" label, because the API stores them apart and a label
+/// sent back would land whole in the size column.
+class SheetLine {
+  const SheetLine({this.size, this.design, this.qty});
+
+  final String? size;
+  final String? design;
+  final double? qty;
+
+  factory SheetLine.fromJson(Map<String, dynamic> json) => SheetLine(
+    size: json['size'] as String?,
+    design: json['design'] as String?,
+    qty: optionalNumber(json['qty']),
+  );
+
+  Map<String, dynamic> toJson() => {'size': size, 'design': design, 'qty': qty};
+}
+
 class CatalogueRow {
   const CatalogueRow({
     required this.kind,
@@ -115,6 +138,9 @@ class CatalogueRow {
     required this.category,
     required this.onHand,
     required this.lowStockQty,
+    this.notes,
+    this.units = const [],
+    this.lines = const [],
   });
 
   final StockKind kind;
@@ -123,6 +149,14 @@ class CatalogueRow {
   final String? category;
   final List<StockOnHand> onHand;
   final double? lowStockQty;
+  final String? notes;
+
+  /// Raw material only — the units it is bought in.
+  final List<String> units;
+
+  /// Every bucket stock has been held in, including ones now at zero. This is
+  /// what the edit sheet starts from.
+  final List<SheetLine> lines;
 
   /// Below the line the owner set for it. Summed across units on purpose: the
   /// threshold is one number, so the comparison has to be too.
@@ -139,7 +173,18 @@ class CatalogueRow {
     category: json['category'] as String?,
     onHand: _onHand(json['on_hand']),
     lowStockQty: optionalNumber(json['low_stock_qty']),
+    notes: json['notes'] as String?,
+    units: stringList(json['units']),
+    lines: _lines(json['variant_rows']),
   );
+
+  static List<SheetLine> _lines(Object? raw) {
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(SheetLine.fromJson)
+        .toList(growable: false);
+  }
 
   static List<StockOnHand> _onHand(Object? raw) {
     if (raw is! List) return const [];
